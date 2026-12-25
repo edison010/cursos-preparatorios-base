@@ -1,0 +1,102 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite" // PostgreSQL en producción
+  url      = env("DATABASE_URL")
+}
+
+enum Rol {
+  POSTULANTE
+  TUTOR
+  COORDINADOR
+  ADMIN
+}
+
+model Usuario {
+  id            String        @id @default(cuid())
+  correo        String        @unique
+  nombre        String
+  rol           Rol
+  claveHash     String
+  inscripciones Inscripcion[] @relation("Postulante")
+  tutorias      Inscripcion[] @relation("Tutor")
+  seguimientos  Seguimiento[]
+  creadoEn      DateTime      @default(now())
+}
+
+model Programa {
+  id     String  @id @default(cuid())
+  nombre String
+  cursos Curso[]
+}
+
+model Curso {
+  id            String        @id @default(cuid())
+  programaId    String
+  programa      Programa      @relation(fields: [programaId], references: [id])
+  nombre        String
+  inicio        DateTime
+  fin           DateTime
+  actividades   Actividad[]
+  inscripciones Inscripcion[]
+}
+
+model Actividad {
+  id          String      @id @default(cuid())
+  cursoId     String
+  curso       Curso       @relation(fields: [cursoId], references: [id], onDelete: Cascade)
+  nombre      String
+  tipo        String // CERTIFICADO | PROYECTO
+  ponderacion Float // porcentaje dentro del curso
+  fechaLimite DateTime
+  evidencias  Evidencia[]
+}
+
+model Inscripcion {
+  id           String        @id @default(cuid())
+  postulanteId String
+  postulante   Usuario       @relation("Postulante", fields: [postulanteId], references: [id])
+  tutorId      String?
+  tutor        Usuario?      @relation("Tutor", fields: [tutorId], references: [id])
+  cursoId      String
+  curso        Curso         @relation(fields: [cursoId], references: [id])
+  estado       String        @default("EN_CURSO") // EN_CURSO | APROBADO | REPROBADO | RETIRADO
+  riesgo       String        @default("BAJO") // ALTO | MEDIO | BAJO
+  evidencias   Evidencia[]
+  seguimientos Seguimiento[]
+
+  @@unique([postulanteId, cursoId])
+}
+
+model Evidencia {
+  id            String      @id @default(cuid())
+  inscripcionId String
+  inscripcion   Inscripcion @relation(fields: [inscripcionId], references: [id], onDelete: Cascade)
+  actividadId   String
+  actividad     Actividad   @relation(fields: [actividadId], references: [id])
+  archivo       String
+  estado        String      @default("PENDIENTE") // PENDIENTE | APROBADA | OBSERVADA
+  subidaEn      DateTime    @default(now())
+}
+
+model Seguimiento {
+  id            String      @id @default(cuid())
+  inscripcionId String
+  inscripcion   Inscripcion @relation(fields: [inscripcionId], references: [id], onDelete: Cascade)
+  tutorId       String
+  tutor         Usuario     @relation(fields: [tutorId], references: [id])
+  fecha         DateTime    @default(now())
+  medio         String // LLAMADA | CORREO | WHATSAPP | VIDEOCONFERENCIA | PRESENCIAL
+  accion        String
+  compromisos   String?
+}
+
+model Auditoria {
+  id        String   @id @default(cuid())
+  usuarioId String
+  accion    String
+  detalle   String?
+  fecha     DateTime @default(now())
+}
